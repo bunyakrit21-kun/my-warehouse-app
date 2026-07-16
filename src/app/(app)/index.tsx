@@ -299,6 +299,7 @@ export default function DashboardScreen() {
                   <OwnerRow theme={theme} emoji="📒" title={t('owner.accounting')} sub={t('owner.accountingSub')} onPress={() => router.push('/accounting' as never)} />
                   <OwnerRow theme={theme} emoji="📅" title={t('owner.closingHistory')} sub={t('owner.closingHistorySub')} onPress={() => router.push('/closing-history' as never)} />
                   <OwnerRow theme={theme} emoji="💵" title={t('owner.payroll')} sub={t('owner.payrollSub')} onPress={() => router.push('/payroll' as never)} />
+                  <OwnerRow theme={theme} emoji="🗓️" title={t('sched.title')} sub={t('sched.assignStaff')} onPress={() => router.push('/schedule' as never)} />
                 </View>
               )}
             </>

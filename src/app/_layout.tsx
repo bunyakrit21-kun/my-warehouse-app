@@ -31,6 +31,7 @@ function RootNavigator() {
         <Stack.Screen name="accounting" options={{ presentation: 'modal' }} />
         <Stack.Screen name="closing-history" options={{ presentation: 'modal' }} />
         <Stack.Screen name="payroll" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="schedule" options={{ presentation: 'modal' }} />
       </Stack.Protected>
 
       <Stack.Protected guard={!isAuthenticated}>
