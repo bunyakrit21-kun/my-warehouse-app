@@ -28,6 +28,9 @@ function RootNavigator() {
         <Stack.Screen name="movement" options={{ presentation: 'modal' }} />
         <Stack.Screen name="closing" options={{ presentation: 'modal' }} />
         <Stack.Screen name="my" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="accounting" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="closing-history" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="payroll" options={{ presentation: 'modal' }} />
       </Stack.Protected>
 
       <Stack.Protected guard={!isAuthenticated}>

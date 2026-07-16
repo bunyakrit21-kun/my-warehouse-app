@@ -10,7 +10,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/lib/auth-context';
-import { roleLabelKey } from '@/lib/roles';
+import { isManagerOrAdmin, roleLabelKey } from '@/lib/roles';
 import { getUnclosedDays } from '@/lib/closings';
 import { useCurrentStore } from '@/hooks/use-current-store';
 import { getDateLocale } from '@/lib/i18n';
@@ -292,6 +292,15 @@ export default function DashboardScreen() {
                   </ThemedText>
                 </View>
               </Pressable>
+
+              {isManagerOrAdmin(user) && (
+                <View style={[styles.card, { backgroundColor: theme.backgroundElement }]}>
+                  <ThemedText type="small" themeColor="textSecondary">{t('owner.sectionTitle')}</ThemedText>
+                  <OwnerRow theme={theme} emoji="📒" title={t('owner.accounting')} sub={t('owner.accountingSub')} onPress={() => router.push('/accounting' as never)} />
+                  <OwnerRow theme={theme} emoji="📅" title={t('owner.closingHistory')} sub={t('owner.closingHistorySub')} onPress={() => router.push('/closing-history' as never)} />
+                  <OwnerRow theme={theme} emoji="💵" title={t('owner.payroll')} sub={t('owner.payrollSub')} onPress={() => router.push('/payroll' as never)} />
+                </View>
+              )}
             </>
           )}
         </ScrollView>
@@ -299,6 +308,26 @@ export default function DashboardScreen() {
     </ThemedView>
   );
 }
+
+
+function OwnerRow({ theme, emoji, title, sub, onPress }: { theme: { text: string; textSecondary: string; background: string }; emoji: string; title: string; sub: string; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} style={ownerRowStyles.row}>
+      <ThemedText style={ownerRowStyles.emoji}>{emoji}</ThemedText>
+      <View style={ownerRowStyles.info}>
+        <ThemedText type="smallBold">{title}</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">{sub}</ThemedText>
+      </View>
+      <ThemedText type="small" themeColor="textSecondary">›</ThemedText>
+    </Pressable>
+  );
+}
+
+const ownerRowStyles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingVertical: Spacing.two },
+  emoji: { fontSize: 22 },
+  info: { flex: 1, gap: 2 },
+});
 
 const styles = StyleSheet.create({
   container: {
