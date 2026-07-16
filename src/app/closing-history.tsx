@@ -44,6 +44,7 @@ export default function ClosingHistoryScreen() {
   useEffect(() => {
     if (storeId == null) return;
     let cancelled = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- setLoading(false) only fires once the fetch settles, guarded by `cancelled`
     load(storeId).catch(() => {}).finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [storeId, load]);
