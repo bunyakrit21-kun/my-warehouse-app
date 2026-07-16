@@ -26,6 +26,8 @@ function RootNavigator() {
       <Stack.Protected guard={isAuthenticated}>
         <Stack.Screen name="(app)" />
         <Stack.Screen name="movement" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="closing" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="my" options={{ presentation: 'modal' }} />
       </Stack.Protected>
 
       <Stack.Protected guard={!isAuthenticated}>

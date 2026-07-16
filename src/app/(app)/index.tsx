@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
@@ -10,6 +11,8 @@ import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/lib/auth-context';
 import { roleLabelKey } from '@/lib/roles';
+import { getUnclosedDays } from '@/lib/closings';
+import { useCurrentStore } from '@/hooks/use-current-store';
 import { getDateLocale } from '@/lib/i18n';
 import { useProducts } from '@/lib/products-context';
 
@@ -20,6 +23,7 @@ type QuickAction = {
   icon: SymbolViewProps['name'] | null;
   emoji?: string;
   movementType?: 'MOVE_IN' | 'MOVE_OUT' | 'CASH_OUT';
+  route?: string;
 };
 
 export default function DashboardScreen() {
@@ -28,6 +32,17 @@ export default function DashboardScreen() {
   const { t } = useTranslation();
   const { user, logout } = useAuth();
   const { products, isLoading, isRefreshing, refetch } = useProducts();
+  const { storeId } = useCurrentStore();
+  const [unclosedCount, setUnclosedCount] = useState(0);
+
+  useEffect(() => {
+    if (storeId == null) return;
+    let cancelled = false;
+    getUnclosedDays(storeId)
+      .then((days) => { if (!cancelled) setUnclosedCount(days.length); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [storeId]);
 
   const criticalItems = products?.filter((p) => p.stock <= p.minStock) ?? [];
   const normalCount = (products?.length ?? 0) - criticalItems.length;
@@ -57,8 +72,9 @@ export default function DashboardScreen() {
       icon: { ios: 'banknote', android: 'payments', web: 'payments' },
       movementType: 'CASH_OUT',
     },
+    { key: 'handoff', label: t('dashboard.actionHandoff'), color: '#2563EB', icon: null, emoji: '🔄', route: '/closing?mode=handoff' },
+    { key: 'close', label: t('dashboard.actionClose'), color: '#1B9C57', icon: null, emoji: '💰', route: '/closing?mode=dayclose' },
     { key: 'fresh', label: t('dashboard.actionFresh'), color: '#1B9C57', icon: null, emoji: '🥬' },
-    { key: 'suggest', label: t('dashboard.actionSuggest'), color: '#C9820A', icon: null, emoji: '📊' },
   ];
 
   return (
@@ -99,6 +115,13 @@ export default function DashboardScreen() {
               {user?.type === 'staff' ? t('dashboard.staffOf', { storeName: user.storeName }) : user?.email}
             </ThemedText>
           </View>
+
+          {unclosedCount > 0 && (
+            <View style={styles.unclosedBanner}>
+              <ThemedText type="smallBold" style={styles.unclosedTitle}>⚠️ {t('dashboard.unclosedTitle')}</ThemedText>
+              <ThemedText type="small" style={styles.unclosedBody}>{t('dashboard.unclosedBody', { count: unclosedCount })}</ThemedText>
+            </View>
+          )}
 
           {isLoading ? (
             <ActivityIndicator style={styles.loading} color={theme.textSecondary} />
@@ -170,7 +193,7 @@ export default function DashboardScreen() {
                 </ThemedText>
                 <View style={styles.actionsGrid}>
                   {QUICK_ACTIONS.map((action) => {
-                    const Wrapper = action.movementType ? Pressable : View;
+                    const Wrapper = action.movementType || action.route ? Pressable : View;
                     return (
                       <Wrapper
                         key={action.key}
@@ -178,7 +201,9 @@ export default function DashboardScreen() {
                         onPress={
                           action.movementType
                             ? () => router.push({ pathname: '/movement', params: { type: action.movementType } })
-                            : undefined
+                            : action.route
+                              ? () => router.push(action.route as never)
+                              : undefined
                         }>
                         <View style={[styles.actionIcon, { backgroundColor: `${action.color}1A` }]}>
                           {action.icon ? (
@@ -243,14 +268,16 @@ export default function DashboardScreen() {
                 </View>
               </View>
 
-              {/* การ์ด 4: ตารางงาน */}
-              <View style={[styles.card, styles.scheduleCard, { backgroundColor: theme.backgroundElement }]}>
+              {/* การ์ด 4: ของฉัน (ตารางงาน + เงินเดือน/ทิป) */}
+              <Pressable
+                style={[styles.card, styles.scheduleCard, { backgroundColor: theme.backgroundElement }]}
+                onPress={() => router.push('/my' as never)}>
                 <View style={styles.scheduleInfo}>
                   <ThemedText type="small" themeColor="textSecondary">
-                    {t('dashboard.scheduleLabel')}
+                    {t('my.title')}
                   </ThemedText>
                   <ThemedText type="smallBold" style={styles.scheduleTitle}>
-                    {t('dashboard.scheduleTitle')}
+                    {t('my.tabSchedule')} · {t('my.tabPay')}
                   </ThemedText>
                   <ThemedText type="small" themeColor="textSecondary">
                     {t('dashboard.scheduleSubtitle')}
@@ -264,7 +291,7 @@ export default function DashboardScreen() {
                     {today.getDate()}
                   </ThemedText>
                 </View>
-              </View>
+              </Pressable>
             </>
           )}
         </ScrollView>
@@ -341,6 +368,18 @@ const styles = StyleSheet.create({
   },
   loading: {
     marginTop: Spacing.five,
+  },
+  unclosedBanner: {
+    backgroundColor: '#D930251A',
+    borderRadius: Spacing.three,
+    padding: Spacing.three,
+    gap: 2,
+  },
+  unclosedTitle: {
+    color: '#D93025',
+  },
+  unclosedBody: {
+    color: '#D93025',
   },
   card: {
     borderRadius: Spacing.three,
