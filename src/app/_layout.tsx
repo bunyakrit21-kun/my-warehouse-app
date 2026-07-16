@@ -1,18 +1,63 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
-import * as SplashScreen from 'expo-splash-screen';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { useColorScheme } from 'react-native';
+import { useTranslation } from 'react-i18next';
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import AppTabs from '@/components/app-tabs';
+import { AuthProvider, useAuth } from '@/lib/auth-context';
+import { initI18n } from '@/lib/i18n';
+import { ProductsProvider } from '@/lib/products-context';
+import { ThemedView } from '@/components/themed-view';
+import { ThemedText } from '@/components/themed-text';
 
-SplashScreen.preventAutoHideAsync();
+function RootNavigator() {
+  const { isAuthenticated, isLoading } = useAuth();
+  const { t } = useTranslation();
 
-export default function TabLayout() {
+  if (isLoading) {
+    return (
+      <ThemedView style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+        <ThemedText>{t('common.loading')}</ThemedText>
+      </ThemedView>
+    );
+  }
+
+  return (
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Protected guard={isAuthenticated}>
+        <Stack.Screen name="(app)" />
+        <Stack.Screen name="movement" options={{ presentation: 'modal' }} />
+      </Stack.Protected>
+
+      <Stack.Protected guard={!isAuthenticated}>
+        <Stack.Screen name="login" />
+      </Stack.Protected>
+    </Stack>
+  );
+}
+
+export default function RootLayout() {
   const colorScheme = useColorScheme();
+  const [isI18nReady, setIsI18nReady] = useState(false);
+
+  useEffect(() => {
+    initI18n().then(() => setIsI18nReady(true));
+  }, []);
+
+  if (!isI18nReady) {
+    return (
+      <ThemedView style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+        <ThemedText>Loading...</ThemedText>
+      </ThemedView>
+    );
+  }
+
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
-      <AppTabs />
+      <AuthProvider>
+        <ProductsProvider>
+          <RootNavigator />
+        </ProductsProvider>
+      </AuthProvider>
     </ThemeProvider>
   );
 }
