@@ -49,6 +49,8 @@ export default function ClosingScreen() {
         if (cancelled) return;
         setData(expected);
         setUnclosed(days.map((d) => d.businessDate));
+      } catch {
+        // เงียบไว้ — หน้าจอจะแสดงสถานะว่างแทน crash
       } finally {
         if (!cancelled) setLoading(false);
       }

@@ -1,4 +1,5 @@
 import { AxiosError } from 'axios';
+import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useMemo, useState } from 'react';
@@ -24,6 +25,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { api } from '@/lib/api';
 import { API_ROUTES } from '@/lib/config';
 import { verifyEmployeePin } from '@/lib/employees';
+import { getUnclosedDays } from '@/lib/closings';
 import { formatCashWithdrawal, formatMovement } from '@/lib/movements';
 import { useProducts } from '@/lib/products-context';
 import type {
@@ -56,14 +58,18 @@ export default function MovementScreen() {
   const [movements, setMovements] = useState<RawMovement[] | null>(null);
   const [cashWithdrawals, setCashWithdrawals] = useState<RawCashWithdrawal[] | null>(null);
 
-  const [selectedProductId, setSelectedProductId] = useState(params.productId ?? '');
+  const [selectedItems, setSelectedItems] = useState<{ productId: string; qty: string }[]>(
+    params.productId ? [{ productId: params.productId, qty: '1' }] : [],
+  );
   const [selectedZone, setSelectedZone] = useState('all');
   const [productSearch, setProductSearch] = useState('');
-  const [qty, setQty] = useState('1');
   const [note, setNote] = useState('');
 
   const [cashAmount, setCashAmount] = useState('');
   const [cashReason, setCashReason] = useState('');
+  const [cashPhoto, setCashPhoto] = useState<string | null>(null);
+  const [unclosedDays, setUnclosedDays] = useState<string[]>([]);
+  const [overdueShiftName, setOverdueShiftName] = useState<string | null>(null);
 
   const [pin, setPin] = useState('');
   const [employeeName, setEmployeeName] = useState('');
@@ -78,20 +84,28 @@ export default function MovementScreen() {
     Promise.all([
       api.get<RawMovement[]>(API_ROUTES.movements, { params: { storeId } }),
       api.get<RawCashWithdrawal[]>(API_ROUTES.cashWithdrawals, { params: { storeId } }),
-    ]).then(([movementsRes, cashRes]) => {
+      api.get<{ overdue: boolean; shift: { name: string } | null }>(API_ROUTES.closingOverdue, { params: { storeId } }).catch(() => null),
+      getUnclosedDays(storeId).catch(() => []),
+    ]).then(([movementsRes, cashRes, overdueRes, unclosed]) => {
       if (cancelled) return;
       setMovements(movementsRes.data);
       setCashWithdrawals(cashRes.data);
+      if (overdueRes?.data?.overdue) setOverdueShiftName(overdueRes.data.shift?.name ?? null);
+      setUnclosedDays((unclosed ?? []).map((d) => d.businessDate));
     });
     return () => {
       cancelled = true;
     };
   }, [storeId]);
 
-  const currentProduct = products?.find((p) => p.id === selectedProductId) ?? null;
   const isCashMode = type === 'CASH_OUT';
-  const isOverStocked =
-    type === 'MOVE_OUT' && !!currentProduct && Number(qty) > currentProduct.stock;
+  const productById = (id: string) => products?.find((p) => p.id === id) ?? null;
+  const overStockIds = new Set(
+    type === 'MOVE_OUT'
+      ? selectedItems.filter((it) => { const p = productById(it.productId); return p && Number(it.qty) > p.stock; }).map((it) => it.productId)
+      : [],
+  );
+  const isBlocked = unclosedDays.length > 0 || !!overdueShiftName;
 
   const zones = useMemo(
     () => ['all', ...Array.from(new Set((products ?? []).map((p) => p.zone).filter(Boolean))).sort()],
@@ -106,6 +120,27 @@ export default function MovementScreen() {
       return zoneOk && searchOk;
     });
   }, [products, selectedZone, productSearch]);
+
+  function toggleProduct(productId: string) {
+    setSelectedItems((prev) =>
+      prev.some((it) => it.productId === productId)
+        ? prev.filter((it) => it.productId !== productId)
+        : [...prev, { productId, qty: '1' }],
+    );
+  }
+  function setItemQty(productId: string, qty: string) {
+    setSelectedItems((prev) => prev.map((it) => (it.productId === productId ? { ...it, qty } : it)));
+  }
+
+  async function pickPhoto(fromCamera: boolean) {
+    const opts: ImagePicker.ImagePickerOptions = { quality: 0.6, base64: true, allowsEditing: true };
+    const res = fromCamera
+      ? await ImagePicker.launchCameraAsync(opts)
+      : await ImagePicker.launchImageLibraryAsync({ ...opts, mediaTypes: ['images'] });
+    if (!res.canceled && res.assets[0]?.base64) {
+      setCashPhoto(`data:image/jpeg;base64,${res.assets[0].base64}`);
+    }
+  }
 
   async function handlePinComplete(value: string) {
     if (storeId == null) return;
@@ -128,12 +163,14 @@ export default function MovementScreen() {
     setPinFailed(false);
   }
 
-  const canSubmit = isCashMode
+  const canSubmit = !isBlocked && (isCashMode
     ? !!cashAmount && Number(cashAmount) > 0 && !!cashReason.trim() && pin.length === 4 && !!employeeName && !pinFailed
-    : !!selectedProductId && !!qty && Number(qty) > 0 && pin.length === 4 && !!employeeName && !pinFailed && !isOverStocked;
+    : selectedItems.length > 0 && selectedItems.every((it) => Number(it.qty) > 0) && pin.length === 4 && !!employeeName && !pinFailed && overStockIds.size === 0);
 
   async function handleSubmit() {
     if (!canSubmit || storeId == null) return;
+    if (unclosedDays.length > 0) return Alert.alert('', t('movement.unclosedBlock', { date: unclosedDays[0] }));
+    if (overdueShiftName) return Alert.alert('', t('movement.overdueBlock', { name: overdueShiftName }));
     setIsSubmitting(true);
     try {
       if (isCashMode) {
@@ -142,13 +179,13 @@ export default function MovementScreen() {
           reason: cashReason.trim(),
           pin,
           storeId,
+          photo: cashPhoto,
         });
         Alert.alert(t('movement.saveSuccessTitle'), t('movement.saveSuccessCash'));
       } else {
         await api.post(API_ROUTES.movements, {
-          productId: selectedProductId,
+          items: selectedItems.map((it) => ({ productId: it.productId, qty: Number(it.qty) })),
           type,
-          qty: Number(qty),
           note: note.trim(),
           pin,
           storeId,
@@ -189,10 +226,7 @@ export default function MovementScreen() {
               {(['MOVE_IN', 'MOVE_OUT', 'CASH_OUT'] as TxType[]).map((t) => (
                 <Pressable
                   key={t}
-                  onPress={() => {
-                    setType(t);
-                    setQty('1');
-                  }}
+                  onPress={() => setType(t)}
                   style={[styles.typeButton, type === t && { backgroundColor: TYPE_META[t].color }]}>
                   <ThemedText
                     type="smallBold"
@@ -202,6 +236,21 @@ export default function MovementScreen() {
                 </Pressable>
               ))}
             </View>
+
+            {unclosedDays.length > 0 && (
+              <View style={[styles.banner, { backgroundColor: '#D930251A' }]}>
+                <ThemedText type="small" style={styles.bannerText}>
+                  {t('movement.unclosedBlock', { date: unclosedDays[0] })}
+                </ThemedText>
+              </View>
+            )}
+            {overdueShiftName && (
+              <View style={[styles.banner, { backgroundColor: '#C9820A1A' }]}>
+                <ThemedText type="small" style={[styles.bannerText, { color: '#C9820A' }]}>
+                  {t('movement.overdueBlock', { name: overdueShiftName })}
+                </ThemedText>
+              </View>
+            )}
 
             {isCashMode ? (
               <>
@@ -249,6 +298,28 @@ export default function MovementScreen() {
                     style={[styles.input, styles.textarea, { backgroundColor: theme.backgroundElement, color: theme.text }]}
                   />
                 </View>
+
+                <View style={styles.field}>
+                  <ThemedText type="small" themeColor="textSecondary" style={styles.label}>
+                    {t('movement.addReceiptPhoto')}
+                  </ThemedText>
+                  <View style={styles.photoRow}>
+                    {cashPhoto && <Image source={{ uri: cashPhoto }} style={styles.photoPreview} resizeMode="cover" />}
+                    <Pressable onPress={() => pickPhoto(true)} style={[styles.photoBtn, { backgroundColor: theme.backgroundElement }]}>
+                      <SymbolView name={{ ios: 'camera', android: 'photo_camera', web: 'photo_camera' }} tintColor={theme.text} size={16} />
+                      <ThemedText type="small">{t('movement.photoFromCamera')}</ThemedText>
+                    </Pressable>
+                    <Pressable onPress={() => pickPhoto(false)} style={[styles.photoBtn, { backgroundColor: theme.backgroundElement }]}>
+                      <SymbolView name={{ ios: 'photo', android: 'image', web: 'image' }} tintColor={theme.text} size={16} />
+                      <ThemedText type="small">{t('movement.photoFromLibrary')}</ThemedText>
+                    </Pressable>
+                    {cashPhoto && (
+                      <Pressable onPress={() => setCashPhoto(null)} hitSlop={8}>
+                        <ThemedText type="small" style={styles.criticalText}>{t('movement.removePhoto')}</ThemedText>
+                      </Pressable>
+                    )}
+                  </View>
+                </View>
               </>
             ) : (
               <>
@@ -257,12 +328,9 @@ export default function MovementScreen() {
                     <ThemedText type="small" themeColor="textSecondary" style={styles.label}>
                       {t('movement.selectProductLabel')}
                     </ThemedText>
-                    {currentProduct && (
-                      <ThemedText type="small" themeColor="textSecondary">
-                        {t('movement.remainingStock')} <ThemedText type="smallBold">{currentProduct.stock}</ThemedText>{' '}
-                        {currentProduct.unit}
-                      </ThemedText>
-                    )}
+                    <ThemedText type="small" themeColor="textSecondary">
+                      {t('movement.selectedItemsLabel')} <ThemedText type="smallBold">{selectedItems.length}</ThemedText>
+                    </ThemedText>
                   </View>
 
                   <ScrollView
@@ -305,15 +373,12 @@ export default function MovementScreen() {
                     ) : (
                       <View style={styles.productGrid}>
                         {filteredProducts.map((p) => {
-                          const isSelected = selectedProductId === p.id;
+                          const isSelected = selectedItems.some((it) => it.productId === p.id);
                           const lowStock = p.stock <= p.minStock;
                           return (
                             <Pressable
                               key={p.id}
-                              onPress={() => {
-                                setSelectedProductId(p.id);
-                                setQty('1');
-                              }}
+                              onPress={() => toggleProduct(p.id)}
                               style={[
                                 styles.productCard,
                                 {
@@ -357,6 +422,11 @@ export default function MovementScreen() {
                                   {p.zone ? ` · ${p.zone}` : ''}
                                 </ThemedText>
                               </View>
+                              {isSelected && (
+                                <View style={styles.checkmark}>
+                                  <SymbolView name={{ ios: 'checkmark.circle.fill', android: 'check_circle', web: 'check_circle' }} tintColor={theme.background} size={16} />
+                                </View>
+                              )}
                             </Pressable>
                           );
                         })}
@@ -365,53 +435,42 @@ export default function MovementScreen() {
                   </ScrollView>
                 </View>
 
-                <View style={styles.field}>
-                  <ThemedText type="small" themeColor="textSecondary" style={styles.label}>
-                    {t('movement.qtyLabel')}
-                  </ThemedText>
-                  <View style={styles.qtyRow}>
-                    <View style={[styles.qtyQuick, { backgroundColor: theme.backgroundElement }]}>
-                      {[1, 2, 3, 4, 5].map((n) => (
-                        <Pressable
-                          key={n}
-                          onPress={() => setQty(String(n))}
-                          style={[
-                            styles.qtyQuickButton,
-                            Number(qty) === n && { backgroundColor: theme.text },
-                          ]}>
-                          <ThemedText
-                            type="smallBold"
-                            style={Number(qty) === n ? { color: theme.background } : undefined}>
-                            {n}
-                          </ThemedText>
-                        </Pressable>
-                      ))}
-                    </View>
-                    <TextInput
-                      value={qty}
-                      onChangeText={setQty}
-                      keyboardType="decimal-pad"
-                      style={[
-                        styles.input,
-                        styles.qtyInput,
-                        {
-                          backgroundColor: isOverStocked ? '#D930251A' : theme.backgroundElement,
-                          color: isOverStocked ? '#D93025' : theme.text,
-                        },
-                      ]}
-                    />
-                    <View style={[styles.unitBadge, { backgroundColor: theme.backgroundElement }]}>
-                      <ThemedText type="small" themeColor="textSecondary">
-                        {currentProduct ? currentProduct.unit : t('productForm.parLevelUnitFallback')}
-                      </ThemedText>
-                    </View>
-                  </View>
-                  {isOverStocked && currentProduct && (
-                    <ThemedText type="small" style={styles.criticalText}>
-                      {t('movement.overStock', { stock: currentProduct.stock, unit: currentProduct.unit })}
+                {selectedItems.length > 0 && (
+                  <View style={styles.field}>
+                    <ThemedText type="small" themeColor="textSecondary" style={styles.label}>
+                      {t('movement.qtyLabel')}
                     </ThemedText>
-                  )}
-                </View>
+                    {selectedItems.map((it) => {
+                      const prod = productById(it.productId);
+                      const over = overStockIds.has(it.productId);
+                      return (
+                        <View key={it.productId} style={[styles.selItemRow, { backgroundColor: theme.backgroundElement }]}>
+                          <View style={styles.selItemInfo}>
+                            <ThemedText type="small" numberOfLines={1}>{prod?.name ?? '-'}</ThemedText>
+                            <ThemedText type="small" style={over ? styles.criticalText : { color: theme.textSecondary }}>
+                              {prod?.stock ?? 0} {prod?.unit ?? ''}
+                            </ThemedText>
+                          </View>
+                          <View style={styles.selItemQty}>
+                            <Pressable onPress={() => setItemQty(it.productId, String(Math.max(1, Number(it.qty) - 1)))}
+                              style={[styles.stepBtn, { backgroundColor: theme.background }]}>
+                              <ThemedText type="smallBold">−</ThemedText>
+                            </Pressable>
+                            <TextInput value={it.qty} onChangeText={(v) => setItemQty(it.productId, v)} keyboardType="decimal-pad"
+                              style={[styles.stepInput, { color: over ? '#D93025' : theme.text }]} />
+                            <Pressable onPress={() => setItemQty(it.productId, String(Number(it.qty) + 1))}
+                              style={[styles.stepBtn, { backgroundColor: theme.background }]}>
+                              <ThemedText type="smallBold">+</ThemedText>
+                            </Pressable>
+                            <Pressable onPress={() => toggleProduct(it.productId)} hitSlop={8} style={styles.removeItem}>
+                              <SymbolView name={{ ios: 'xmark', android: 'close', web: 'close' }} tintColor={theme.textSecondary} size={14} />
+                            </Pressable>
+                          </View>
+                        </View>
+                      );
+                    })}
+                  </View>
+                )}
 
                 <View style={styles.field}>
                   <ThemedText type="small" themeColor="textSecondary" style={styles.label}>
@@ -756,6 +815,18 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 2,
   },
+  selItemRow: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 12, padding: 8, marginBottom: 4 },
+  selItemInfo: { flex: 1, gap: 2 },
+  selItemQty: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  stepBtn: { width: 32, height: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  stepInput: { width: 44, textAlign: 'center', fontSize: 16, fontWeight: '600' },
+  removeItem: { paddingLeft: 4 },
+  banner: { borderRadius: 12, padding: 12, marginBottom: 8 },
+  bannerText: { color: '#D93025', fontWeight: '700' },
+  photoRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  photoPreview: { width: 56, height: 56, borderRadius: 12 },
+  photoBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 12 },
+  checkmark: { position: 'absolute', top: 4, right: 4 },
   criticalText: {
     color: '#D93025',
   },
