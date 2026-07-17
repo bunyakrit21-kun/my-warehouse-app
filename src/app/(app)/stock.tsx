@@ -20,6 +20,8 @@ import { ProductFormModal } from '@/components/product-form-modal';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
+import { useAuth } from '@/lib/auth-context';
+import { isManagerOrAdmin } from '@/lib/roles';
 import { useCurrentStore } from '@/hooks/use-current-store';
 import { useTheme } from '@/hooks/use-theme';
 import { api } from '@/lib/api';
@@ -107,6 +109,8 @@ export default function StockScreen() {
     return list;
   }, [products, filterMode, query]);
 
+  const { user } = useAuth();
+  const canManage = isManagerOrAdmin(user);
   const isLoading = isStoreLoading || isProductsLoading;
 
   return (
@@ -116,14 +120,16 @@ export default function StockScreen() {
           <ThemedText type="title" style={styles.title}>
             {t('stock.title')}
           </ThemedText>
-          <Pressable
-            style={[styles.addButton, { backgroundColor: theme.text }]}
-            onPress={() => setFormModal('create')}>
-            <SymbolView name={{ ios: 'plus', android: 'add', web: 'add' }} tintColor={theme.background} size={16} />
-            <ThemedText type="smallBold" style={{ color: theme.background }}>
-              {t('stock.addProduct')}
-            </ThemedText>
-          </Pressable>
+          {canManage && (
+            <Pressable
+              style={[styles.addButton, { backgroundColor: theme.text }]}
+              onPress={() => setFormModal('create')}>
+              <SymbolView name={{ ios: 'plus', android: 'add', web: 'add' }} tintColor={theme.background} size={16} />
+              <ThemedText type="smallBold" style={{ color: theme.background }}>
+                {t('stock.addProduct')}
+              </ThemedText>
+            </Pressable>
+          )}
         </View>
 
         {isLoading ? (
@@ -259,22 +265,24 @@ export default function StockScreen() {
                       </View>
                     </View>
 
-                    <View style={styles.rowActions}>
-                      <Pressable
-                        style={[styles.actionButton, { backgroundColor: theme.background }]}
-                        onPress={() => setPinConfirm({ mode: 'EDIT', product: item })}>
-                        <SymbolView name={{ ios: 'pencil', android: 'edit', web: 'edit' }} tintColor={theme.text} size={14} />
-                        <ThemedText type="small">{t('common.edit')}</ThemedText>
-                      </Pressable>
-                      <Pressable
-                        style={[styles.actionButton, styles.deleteButton]}
-                        onPress={() => setPinConfirm({ mode: 'DELETE', product: item })}>
-                        <SymbolView name={{ ios: 'trash', android: 'delete', web: 'delete' }} tintColor="#D93025" size={14} />
-                        <ThemedText type="small" style={styles.criticalText}>
-                          {t('common.delete')}
-                        </ThemedText>
-                      </Pressable>
-                    </View>
+                    {canManage && (
+                      <View style={styles.rowActions}>
+                        <Pressable
+                          style={[styles.actionButton, { backgroundColor: theme.background }]}
+                          onPress={() => setPinConfirm({ mode: 'EDIT', product: item })}>
+                          <SymbolView name={{ ios: 'pencil', android: 'edit', web: 'edit' }} tintColor={theme.text} size={14} />
+                          <ThemedText type="small">{t('common.edit')}</ThemedText>
+                        </Pressable>
+                        <Pressable
+                          style={[styles.actionButton, styles.deleteButton]}
+                          onPress={() => setPinConfirm({ mode: 'DELETE', product: item })}>
+                          <SymbolView name={{ ios: 'trash', android: 'delete', web: 'delete' }} tintColor="#D93025" size={14} />
+                          <ThemedText type="small" style={styles.criticalText}>
+                            {t('common.delete')}
+                          </ThemedText>
+                        </Pressable>
+                      </View>
+                    )}
                   </View>
                 );
               }}
