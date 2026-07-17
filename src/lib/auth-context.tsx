@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type PropsWith
 import { api } from '@/lib/api';
 import { AUTH_ROUTES } from '@/lib/config';
 import { clearSession, hydrateSession, saveSession, subscribeToSession } from '@/lib/session-store';
+import { clearStoresCache } from '@/lib/stores-cache';
 import type { AdminLoginPayload, AuthSession, AuthUser, StaffLoginPayload, StaffUser } from '@/types/auth';
 
 type AuthContextValue = {
@@ -35,6 +36,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       isAuthenticated: session !== null,
       async loginAdmin(payload) {
         const { data } = await api.post<AuthSession>(AUTH_ROUTES.login, payload);
+        clearStoresCache();
         await saveSession(data);
       },
       async loginStaff(payload) {
@@ -47,6 +49,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
         await saveSession({ token: data.token, user: { ...data.user, type: 'staff' } });
       },
       async logout() {
+        clearStoresCache();
         await clearSession();
       },
     }),

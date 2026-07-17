@@ -149,6 +149,9 @@ export default {
     dutyKitchen: 'ครัว',
     dutyFront: 'หน้าบ้าน',
     dutyMiddle: 'กลาง',
+    shareBtn: 'แชร์ตาราง',
+    shareHeader: 'ตารางเวร',
+    shareNoStaff: '(ยังไม่จัดเวร)',
   },
   tabs: {
     home: 'หน้าหลัก',
@@ -206,6 +209,7 @@ export default {
     unclosedBlock: 'มีวันค้างปิดยอด ({{date}}) เจ้าของร้านต้องเคลียร์ก่อน',
     overdueBlock: 'ถึงเวลาปิดกะ "{{name}}" แล้ว กรุณานับเงินปิดยอดก่อน',
     alertSelectProduct: 'กรุณาเลือกสินค้าอย่างน้อย 1 อย่าง',
+    photoPermissionDenied: 'เข้าถึงกล้อง/รูปภาพไม่ได้ กรุณาอนุญาตในตั้งค่า',
     selectProductLabel: 'เลือกสินค้า',
     remainingStock: 'สต็อกคงเหลือ:',
     zoneAll: 'ทั้งหมด',

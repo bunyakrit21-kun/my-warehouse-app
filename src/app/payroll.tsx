@@ -15,6 +15,7 @@ import {
   reopenPayroll, savePayroll, type PayrollLineInput,
 } from '@/lib/payroll';
 import { formatCurrency } from '@/lib/format';
+import { DateField } from '@/components/date-field';
 import type { PayrollDetail, PayrollPeriod } from '@/types/finance';
 
 type Row = {
@@ -222,7 +223,15 @@ export default function PayrollScreen() {
             <SymbolView name={{ ios: 'chevron.left', android: 'arrow_back', web: 'arrow_back' }} tintColor={theme.text} size={20} />
           </Pressable>
           <ThemedText type="smallBold">{t('owner.pay.title')}</ThemedText>
-          <Pressable onPress={() => setCreateOpen(true)} hitSlop={12}>
+          <Pressable onPress={() => {
+            // ค่าเริ่มต้น: ต้นเดือน–วันนี้ (ส่วนใหญ่กรอกครั้งเดียวจบ)
+            const now = new Date();
+            const first = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+            const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+            setCStart((v) => v || first);
+            setCEnd((v) => v || today);
+            setCreateOpen(true);
+          }} hitSlop={12}>
             <SymbolView name={{ ios: 'plus', android: 'add', web: 'add' }} tintColor={theme.text} size={20} />
           </Pressable>
         </View>
@@ -259,10 +268,14 @@ export default function PayrollScreen() {
               <TextInput value={cName} onChangeText={setCName} placeholder={t('owner.pay.periodName')} placeholderTextColor={theme.textSecondary}
                 style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundElement }]} />
               <View style={styles.inputRow}>
-                <TextInput value={cStart} onChangeText={setCStart} placeholder={`${t('owner.pay.startDate')} YYYY-MM-DD`} placeholderTextColor={theme.textSecondary}
-                  style={[styles.input, styles.flex1, { color: theme.text, backgroundColor: theme.backgroundElement }]} />
-                <TextInput value={cEnd} onChangeText={setCEnd} placeholder={`${t('owner.pay.endDate')} YYYY-MM-DD`} placeholderTextColor={theme.textSecondary}
-                  style={[styles.input, styles.flex1, { color: theme.text, backgroundColor: theme.backgroundElement }]} />
+                <View style={styles.flex1}>
+                  <ThemedText type="small" themeColor="textSecondary" style={styles.dateLabel}>{t('owner.pay.startDate')}</ThemedText>
+                  <DateField value={cStart} onChange={setCStart} placeholder="—" />
+                </View>
+                <View style={styles.flex1}>
+                  <ThemedText type="small" themeColor="textSecondary" style={styles.dateLabel}>{t('owner.pay.endDate')}</ThemedText>
+                  <DateField value={cEnd} onChange={setCEnd} placeholder="—" />
+                </View>
               </View>
               <TextInput value={cTip} onChangeText={setCTip} keyboardType="numeric" placeholder={t('owner.pay.tipPool')} placeholderTextColor={theme.textSecondary}
                 style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundElement }]} />
@@ -306,4 +319,5 @@ const styles = StyleSheet.create({
   sheet: { borderTopLeftRadius: Spacing.four, borderTopRightRadius: Spacing.four, padding: Spacing.five, gap: Spacing.three },
   input: { borderRadius: Spacing.two, paddingHorizontal: Spacing.three, paddingVertical: Spacing.three, fontSize: 16 },
   sheetBtns: { flexDirection: 'row', gap: Spacing.two },
+  dateLabel: { marginBottom: 4 },
 });

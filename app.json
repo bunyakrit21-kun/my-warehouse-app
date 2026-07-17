@@ -41,7 +41,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "อนุญาตให้ DiaM เข้าถึงรูปภาพเพื่อแนบรูปสินค้า"
+          "photosPermission": "อนุญาตให้ DiaM เข้าถึงรูปภาพเพื่อแนบรูปสินค้า",
+          "cameraPermission": "อนุญาตให้ DiaM ใช้กล้องเพื่อถ่ายรูปใบเสร็จ"
         }
       ],
       "expo-localization"

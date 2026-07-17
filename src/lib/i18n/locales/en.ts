@@ -151,6 +151,9 @@ export default {
     dutyKitchen: 'Kitchen',
     dutyFront: 'Front',
     dutyMiddle: 'Middle',
+    shareBtn: 'Share',
+    shareHeader: 'Work schedule',
+    shareNoStaff: '(unassigned)',
   },
   tabs: {
     home: 'Home',
@@ -208,6 +211,7 @@ export default {
     unclosedBlock: 'Unclosed day pending ({{date}}) — owner must clear first',
     overdueBlock: 'Shift "{{name}}" ended — count and close first',
     alertSelectProduct: 'Select at least one item',
+    photoPermissionDenied: 'Camera/photo access denied — allow it in Settings',
     selectProductLabel: 'Select product',
     remainingStock: 'Stock remaining:',
     zoneAll: 'All',

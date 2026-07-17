@@ -2,12 +2,13 @@ import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
+import { useAuth } from '@/lib/auth-context';
 import { useCurrentStore } from '@/hooks/use-current-store';
 import { useTheme } from '@/hooks/use-theme';
 import { getDateLocale } from '@/lib/i18n';
@@ -29,6 +30,7 @@ export default function ScheduleScreen() {
   const theme = useTheme();
   const { t } = useTranslation();
   const { storeId } = useCurrentStore();
+  const { user } = useAuth();
 
   const [weekStart, setWeekStart] = useState(() => mondayOf(new Date()));
   const [selectedDate, setSelectedDate] = useState(() => fmt(new Date()));
@@ -94,6 +96,32 @@ export default function ScheduleScreen() {
     await load(storeId, weekStart);
   }
 
+  async function shareSchedule() {
+    if (!data) return;
+    const storeName = user?.type === 'staff' ? user.storeName : '';
+    const fullFmt = (d: Date) => new Intl.DateTimeFormat(getDateLocale(), { weekday: 'short', day: 'numeric', month: 'short' }).format(d);
+    const lines: string[] = [`📅 ${t('sched.shareHeader')}${storeName ? ` · ${storeName}` : ''}`, `${fullFmt(days[0])} – ${fullFmt(days[6])}`, ''];
+    for (const d of days) {
+      const ds = fmt(d);
+      const dayEntries = (data.entries ?? []).filter((e) => e.work_date.slice(0, 10) === ds);
+      if (dayEntries.length === 0) continue;
+      lines.push(`▪️ ${fullFmt(d)}`);
+      for (const shift of data.shifts) {
+        const list = dayEntries.filter((e) => e.shift_id === shift.id);
+        if (list.length === 0) continue;
+        const time = `${shift.start_time?.slice(0, 5)}${shift.end_time ? `–${shift.end_time.slice(0, 5)}` : ''}`;
+        const names = list.map((e) => `${e.user_name}${(e.duty ?? e.user_duty) ? `(${e.duty ?? e.user_duty})` : ''}`).join(', ');
+        lines.push(`  ${shift.name} ${time}: ${names}`);
+      }
+      lines.push('');
+    }
+    try {
+      await Share.share({ message: lines.join('\n').trim() });
+    } catch {
+      // ผู้ใช้กดยกเลิก — ไม่ต้องทำอะไร
+    }
+  }
+
   const weekdayShort = (d: Date) => new Intl.DateTimeFormat(getDateLocale(), { weekday: 'short' }).format(d);
 
   return (
@@ -104,7 +132,9 @@ export default function ScheduleScreen() {
             <SymbolView name={{ ios: 'chevron.left', android: 'arrow_back', web: 'arrow_back' }} tintColor={theme.text} size={20} />
           </Pressable>
           <ThemedText type="smallBold">{t('sched.title')}</ThemedText>
-          <View style={{ width: 20 }} />
+          <Pressable onPress={shareSchedule} hitSlop={12}>
+            <SymbolView name={{ ios: 'square.and.arrow.up', android: 'share', web: 'share' }} tintColor={theme.text} size={20} />
+          </Pressable>
         </View>
 
         {/* week nav */}

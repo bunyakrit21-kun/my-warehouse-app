@@ -151,6 +151,9 @@ export default {
     dutyKitchen: 'Kitchen',
     dutyFront: 'Front',
     dutyMiddle: 'Middle',
+    shareBtn: '分享',
+    shareHeader: '排班表',
+    shareNoStaff: '(未排)',
   },
   tabs: {
     home: '首页',
@@ -208,6 +211,7 @@ export default {
     unclosedBlock: 'Unclosed day pending ({{date}}) — owner must clear first',
     overdueBlock: 'Shift "{{name}}" ended — count and close first',
     alertSelectProduct: 'Select at least one item',
+    photoPermissionDenied: '无法访问相机/相册，请在设置中允许',
     selectProductLabel: '选择商品',
     remainingStock: '剩余库存：',
     zoneAll: '全部',

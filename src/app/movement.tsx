@@ -133,12 +133,24 @@ export default function MovementScreen() {
   }
 
   async function pickPhoto(fromCamera: boolean) {
+    // ขอสิทธิ์ก่อน — ถ้าไม่ได้จะเตือนแทน crash
+    const perm = fromCamera
+      ? await ImagePicker.requestCameraPermissionsAsync()
+      : await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      Alert.alert('', t('movement.photoPermissionDenied'));
+      return;
+    }
     const opts: ImagePicker.ImagePickerOptions = { quality: 0.6, base64: true, allowsEditing: true };
-    const res = fromCamera
-      ? await ImagePicker.launchCameraAsync(opts)
-      : await ImagePicker.launchImageLibraryAsync({ ...opts, mediaTypes: ['images'] });
-    if (!res.canceled && res.assets[0]?.base64) {
-      setCashPhoto(`data:image/jpeg;base64,${res.assets[0].base64}`);
+    try {
+      const res = fromCamera
+        ? await ImagePicker.launchCameraAsync(opts)
+        : await ImagePicker.launchImageLibraryAsync({ ...opts, mediaTypes: ['images'] });
+      if (!res.canceled && res.assets[0]?.base64) {
+        setCashPhoto(`data:image/jpeg;base64,${res.assets[0].base64}`);
+      }
+    } catch {
+      Alert.alert('', t('common.genericErrorMessage'));
     }
   }
 

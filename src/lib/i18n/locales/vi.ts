@@ -151,6 +151,9 @@ export default {
     dutyKitchen: 'Kitchen',
     dutyFront: 'Front',
     dutyMiddle: 'Middle',
+    shareBtn: 'Chia sẻ',
+    shareHeader: 'Lịch làm việc',
+    shareNoStaff: '(chưa phân)',
   },
   tabs: {
     home: 'Trang chủ',
@@ -208,6 +211,7 @@ export default {
     unclosedBlock: 'Unclosed day pending ({{date}}) — owner must clear first',
     overdueBlock: 'Shift "{{name}}" ended — count and close first',
     alertSelectProduct: 'Select at least one item',
+    photoPermissionDenied: 'Không có quyền camera/ảnh — hãy cấp trong Cài đặt',
     selectProductLabel: 'Chọn sản phẩm',
     remainingStock: 'Tồn kho còn lại:',
     zoneAll: 'Tất cả',
