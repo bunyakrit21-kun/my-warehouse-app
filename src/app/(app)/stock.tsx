@@ -76,6 +76,11 @@ export default function StockScreen() {
   const [filterMode, setFilterMode] = useState<FilterMode>('ALL');
   const [formModal, setFormModal] = useState<FormModalState>(null);
   const [pinConfirm, setPinConfirm] = useState<PinConfirmState>(null);
+  const [listH, setListH] = useState(0);
+  const [contentH, setContentH] = useState(0);
+  const [offsetY, setOffsetY] = useState(0);
+  // ยังมีรายการด้านล่างให้เลื่อนดูอีก
+  const moreBelow = contentH - (offsetY + listH) > 24;
 
   async function handleDelete(product: Product) {
     try {
@@ -138,7 +143,8 @@ export default function StockScreen() {
           <>
             <ScrollView
               horizontal
-              showsHorizontalScrollIndicator={false}
+              showsHorizontalScrollIndicator
+              style={styles.tilesScroll}
               contentContainerStyle={styles.tilesRow}>
               <Tile
                 label={t('stock.allItems')}
@@ -194,10 +200,16 @@ export default function StockScreen() {
               />
             </View>
 
+            <View style={styles.listWrap}>
             <FlatList
               data={filtered}
               keyExtractor={(item) => item.id}
               contentContainerStyle={styles.listContent}
+              showsVerticalScrollIndicator
+              scrollEventThrottle={16}
+              onLayout={(e) => setListH(e.nativeEvent.layout.height)}
+              onContentSizeChange={(_w, h) => setContentH(h)}
+              onScroll={(e) => setOffsetY(e.nativeEvent.contentOffset.y)}
               ListEmptyComponent={
                 <ThemedText type="small" themeColor="textSecondary" style={styles.empty}>
                   {t('stock.noProductsFound')}
@@ -246,12 +258,10 @@ export default function StockScreen() {
                           <ThemedText type="smallBold">−</ThemedText>
                         </Pressable>
                         <View style={styles.stepperValue}>
-                          <ThemedText
-                            type="smallBold"
-                            style={isCritical ? styles.criticalText : undefined}>
+                          <ThemedText style={[styles.stockQty, isCritical ? styles.criticalText : undefined]}>
                             {item.stock}
                           </ThemedText>
-                          <ThemedText type="small" themeColor="textSecondary">
+                          <ThemedText type="small" themeColor="textSecondary" style={styles.stockUnit}>
                             {item.unit}
                           </ThemedText>
                         </View>
@@ -287,6 +297,12 @@ export default function StockScreen() {
                 );
               }}
             />
+            {moreBelow && (
+              <View pointerEvents="none" style={[styles.scrollHint, { backgroundColor: theme.text }]}>
+                <SymbolView name={{ ios: 'chevron.down', android: 'expand_more', web: 'expand_more' }} tintColor={theme.background} size={18} />
+              </View>
+            )}
+            </View>
           </>
         )}
       </SafeAreaView>
@@ -355,9 +371,13 @@ const styles = StyleSheet.create({
   loading: {
     marginTop: Spacing.five,
   },
+  tilesScroll: {
+    flexGrow: 0,
+  },
   tilesRow: {
     gap: Spacing.two,
     paddingRight: Spacing.two,
+    alignItems: 'flex-start',
   },
   tile: {
     width: 108,
@@ -367,8 +387,9 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   tileValue: {
-    fontSize: 20,
-    fontWeight: '700',
+    fontSize: 26,
+    lineHeight: 30,
+    fontWeight: '800',
   },
   searchRow: {
     flexDirection: 'row',
@@ -382,9 +403,27 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.three,
     fontSize: 16,
   },
+  listWrap: {
+    flex: 1,
+  },
   listContent: {
     gap: Spacing.two,
     paddingBottom: Spacing.five,
+  },
+  scrollHint: {
+    position: 'absolute',
+    bottom: Spacing.three,
+    alignSelf: 'center',
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.2,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 5,
   },
   empty: {
     textAlign: 'center',
@@ -419,9 +458,9 @@ const styles = StyleSheet.create({
     gap: Spacing.one,
   },
   stepperButton: {
-    width: 26,
-    height: 26,
-    borderRadius: Spacing.one,
+    width: 32,
+    height: 32,
+    borderRadius: Spacing.two,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -430,8 +469,16 @@ const styles = StyleSheet.create({
     opacity: 0.3,
   },
   stepperValue: {
-    minWidth: 40,
+    minWidth: 52,
     alignItems: 'center',
+  },
+  stockQty: {
+    fontSize: 22,
+    lineHeight: 26,
+    fontWeight: '800',
+  },
+  stockUnit: {
+    marginTop: -2,
   },
   rowActions: {
     flexDirection: 'row',

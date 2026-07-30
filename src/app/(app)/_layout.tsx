@@ -4,6 +4,8 @@ import type { ColorValue } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { useTheme } from '@/hooks/use-theme';
+import { useAuth } from '@/lib/auth-context';
+import { isManagerOrAdmin } from '@/lib/roles';
 
 function TabIcon(name: SymbolViewProps['name']) {
   return function TabIconComponent({ color }: { color: ColorValue }) {
@@ -14,6 +16,8 @@ function TabIcon(name: SymbolViewProps['name']) {
 export default function AppLayout() {
   const theme = useTheme();
   const { t } = useTranslation();
+  const { user } = useAuth();
+  const canSeeAccounting = isManagerOrAdmin(user);
 
   return (
     <Tabs
@@ -25,13 +29,33 @@ export default function AppLayout() {
       }}>
       <Tabs.Screen
         name="index"
-        options={{ title: t('tabs.home'), tabBarIcon: TabIcon({ ios: 'house', android: 'home', web: 'home' }) }}
+        options={{ title: t('tabs.home'), tabBarIcon: TabIcon({ ios: 'house.fill', android: 'home', web: 'home' }) }}
+      />
+      <Tabs.Screen
+        name="owner"
+        options={{
+          title: t('tabs.owner'),
+          // เมนูเจ้าของ — เห็นเฉพาะเจ้าของ/ผู้จัดการ
+          href: canSeeAccounting ? undefined : null,
+          tabBarIcon: TabIcon({ ios: 'person.crop.circle.fill', android: 'account_circle', web: 'account_circle' }),
+        }}
+      />
+      <Tabs.Screen
+        name="accounting"
+        options={{
+          title: t('tabs.accounting'),
+          // ซ่อนแท็บบัญชีจากพนักงาน (เห็นเฉพาะเจ้าของ/ผู้จัดการ)
+          href: canSeeAccounting ? undefined : null,
+          tabBarIcon: TabIcon({ ios: 'building.columns.fill', android: 'account_balance', web: 'account_balance' }),
+        }}
       />
       <Tabs.Screen
         name="stock"
         options={{
           title: t('tabs.stock'),
-          tabBarIcon: TabIcon({ ios: 'shippingbox', android: 'inventory_2', web: 'inventory_2' }),
+          // ซ่อนแท็บคลังจากแถบล่าง (ยังเข้าได้จากการ์ดหน้าหลัก)
+          href: null,
+          tabBarIcon: TabIcon({ ios: 'shippingbox.fill', android: 'inventory_2', web: 'inventory_2' }),
         }}
       />
       <Tabs.Screen
@@ -49,7 +73,7 @@ export default function AppLayout() {
         name="settings"
         options={{
           title: t('tabs.settings'),
-          tabBarIcon: TabIcon({ ios: 'gearshape', android: 'settings', web: 'settings' }),
+          tabBarIcon: TabIcon({ ios: 'gearshape.fill', android: 'settings', web: 'settings' }),
         }}
       />
     </Tabs>

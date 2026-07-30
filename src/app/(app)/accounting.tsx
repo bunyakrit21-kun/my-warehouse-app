@@ -75,9 +75,13 @@ export default function AccountingScreen() {
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.flex} edges={['top', 'bottom']}>
         <View style={styles.header}>
-          <Pressable onPress={() => router.back()} hitSlop={12}>
-            <SymbolView name={{ ios: 'chevron.left', android: 'arrow_back', web: 'arrow_back' }} tintColor={theme.text} size={20} />
-          </Pressable>
+          {router.canGoBack() ? (
+            <Pressable onPress={() => router.back()} hitSlop={12}>
+              <SymbolView name={{ ios: 'chevron.left', android: 'arrow_back', web: 'arrow_back' }} tintColor={theme.text} size={20} />
+            </Pressable>
+          ) : (
+            <View style={{ width: 20 }} />
+          )}
           <ThemedText type="smallBold">{t('owner.acc.title')}</ThemedText>
           <Pressable onPress={() => { setAddOpen(true); setAddType('expense'); setErr(''); }} hitSlop={12}>
             <SymbolView name={{ ios: 'plus', android: 'add', web: 'add' }} tintColor={theme.text} size={20} />

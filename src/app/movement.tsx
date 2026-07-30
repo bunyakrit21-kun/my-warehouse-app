@@ -176,13 +176,14 @@ export default function MovementScreen() {
   }
 
   const canSubmit = !isBlocked && (isCashMode
-    ? !!cashAmount && Number(cashAmount) > 0 && !!cashReason.trim() && pin.length === 4 && !!employeeName && !pinFailed
+    ? !!cashAmount && Number(cashAmount) > 0 && !!cashReason.trim() && !!cashPhoto && pin.length === 4 && !!employeeName && !pinFailed
     : selectedItems.length > 0 && selectedItems.every((it) => Number(it.qty) > 0) && pin.length === 4 && !!employeeName && !pinFailed && overStockIds.size === 0);
 
   async function handleSubmit() {
     if (!canSubmit || storeId == null) return;
     if (unclosedDays.length > 0) return Alert.alert('', t('movement.unclosedBlock', { date: unclosedDays[0] }));
     if (overdueShiftName) return Alert.alert('', t('movement.overdueBlock', { name: overdueShiftName }));
+    if (isCashMode && !cashPhoto) return Alert.alert('', t('movement.photoRequired'));
     setIsSubmitting(true);
     try {
       if (isCashMode) {
@@ -313,8 +314,13 @@ export default function MovementScreen() {
 
                 <View style={styles.field}>
                   <ThemedText type="small" themeColor="textSecondary" style={styles.label}>
-                    {t('movement.addReceiptPhoto')}
+                    {t('movement.addReceiptPhoto')} <ThemedText type="small" style={styles.criticalText}>*</ThemedText>
                   </ThemedText>
+                  {!cashPhoto && (
+                    <ThemedText type="small" style={styles.criticalText}>
+                      {t('movement.photoRequired')}
+                    </ThemedText>
+                  )}
                   <View style={styles.photoRow}>
                     {cashPhoto && <Image source={{ uri: cashPhoto }} style={styles.photoPreview} resizeMode="cover" />}
                     <Pressable onPress={() => pickPhoto(true)} style={[styles.photoBtn, { backgroundColor: theme.backgroundElement }]}>
